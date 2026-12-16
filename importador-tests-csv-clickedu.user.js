@@ -3,7 +3,7 @@
 // @author       Bernat Cortina Simon
 // @license      Llicència Cafè-ware: d'ús lliure, però si t'estalvia feina s'ha de donar les gràcies i convidar l'autor a un cafè ☕
 // @namespace    https://github.com/bernatcortina/importador-tests-csv-clickedu
-// @version      0.9.9.1
+// @version      0.9.9.2
 // @description  Importa i exporta massivament preguntes (des de CSV o paquet ZIP amb CSV + imatges, incloent Sí/No) al formulari de tests autoavaluatius de Clickedu i configura la ponderació sobre 10.
 // @match        https://*.clickedu.eu/assignatures/eines_educatives.php*
 // @updateURL    https://raw.githubusercontent.com/bernatcortina/importador-tests-csv-clickedu/main/importador-tests-csv-clickedu.user.js
@@ -18,7 +18,6 @@
   const FORM_SELECTOR = '#formlespreguntes';
   const WEIGHT_FORM_SELECTOR = '#form_preguntes';
   const PANEL_ID = 'ce-csv-importer-panel';
-  const STYLE_ID = 'ce-csv-importer-styles';
   const WEIGHT_STORAGE_PREFIX = 'ce_pending_weighting_';
 
   const SAMPLE_CSV = [
@@ -27,35 +26,6 @@
     '2;Quins dels següents són navegadors web?;Múltiple;Firefox;LibreOffice Writer;Chromium;GIMP;A,C;',
     '3;Segons la imatge, és clar el missatge?;Si/No;Sí;No;;;A;campusNadal.png'
   ].join('\n');
-
-  function injectDirtySaveStyles() {
-    if (document.getElementById(STYLE_ID)) return;
-    const style = document.createElement('style');
-    style.id = STYLE_ID;
-    style.textContent = `
-      @keyframes ce-save-pulse {
-        0%, 100% {
-          box-shadow: 0 0 0 0 rgba(255, 193, 7, 0.85), 0 3px 10px rgba(0, 0, 0, 0.25);
-          transform: scale(1);
-        }
-        50% {
-          box-shadow: 0 0 0 12px rgba(255, 193, 7, 0), 0 6px 16px rgba(230, 81, 0, 0.35);
-          transform: scale(1.12);
-        }
-      }
-      .ce-save-dirty {
-        background: #ffd600 !important;
-        background-image: linear-gradient(180deg, #ffea00 0%, #ffb300 100%) !important;
-        border: 2px solid #e65100 !important;
-        color: #1a1a1a !important;
-        text-shadow: none !important;
-        font-weight: 800 !important;
-        letter-spacing: 0.2px !important;
-        animation: ce-save-pulse 1.2s infinite ease-in-out !important;
-      }
-    `;
-    document.head.appendChild(style);
-  }
 
   /**
    * Llegeix un ArrayBuffer com a text UTF-8 i fa fallback a ISO-8859-15 si detecta caràcters corruptes.
@@ -844,8 +814,6 @@
     const $ = window.jQuery;
     if (!$ || typeof window.nova_resposta !== 'function') return;
 
-    injectDirtySaveStyles();
-
     const panel = document.createElement('div');
     panel.id = PANEL_ID;
     panel.style.cssText = [
@@ -1002,37 +970,6 @@
     let hasUnsavedChanges = false;
     function setUnsavedChanges(dirty) {
       hasUnsavedChanges = Boolean(dirty);
-      const nativeBtn = form.querySelector('input[type="submit"], button[type="submit"]');
-      if (hasUnsavedChanges) {
-        topSaveBtn.classList.add('ce-save-dirty');
-        topSaveBtn.textContent = 'Guardar * (canvis pendents)';
-        topSaveBtn.title = 'Hi ha canvis pendents de desar a Clickedu';
-        if (nativeBtn) {
-          nativeBtn.classList.add('ce-save-dirty');
-          if (!nativeBtn.dataset.ceOrigLabel) {
-            nativeBtn.dataset.ceOrigLabel = nativeBtn.tagName === 'INPUT' ? nativeBtn.value : nativeBtn.textContent;
-          }
-          if (nativeBtn.tagName === 'INPUT') {
-            nativeBtn.value = `${nativeBtn.dataset.ceOrigLabel} *`;
-          } else {
-            nativeBtn.textContent = `${nativeBtn.dataset.ceOrigLabel} *`;
-          }
-        }
-      } else {
-        topSaveBtn.classList.remove('ce-save-dirty');
-        topSaveBtn.textContent = 'Guardar';
-        topSaveBtn.title = '';
-        if (nativeBtn) {
-          nativeBtn.classList.remove('ce-save-dirty');
-          if (nativeBtn.dataset.ceOrigLabel) {
-            if (nativeBtn.tagName === 'INPUT') {
-              nativeBtn.value = nativeBtn.dataset.ceOrigLabel;
-            } else {
-              nativeBtn.textContent = nativeBtn.dataset.ceOrigLabel;
-            }
-          }
-        }
-      }
     }
 
     let instructionsPinned = false;
