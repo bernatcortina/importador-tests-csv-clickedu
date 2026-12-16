@@ -3,7 +3,7 @@
 // @author       Bernat Cortina Simon
 // @license      Llicència Cafè-ware: d'ús lliure, però si t'estalvia feina s'ha de donar les gràcies i convidar l'autor a un cafè ☕
 // @namespace    https://github.com/bernatcortina/importador-tests-csv-clickedu
-// @version      0.9.9
+// @version      0.9.9.1
 // @description  Importa i exporta massivament preguntes (des de CSV o paquet ZIP amb CSV + imatges, incloent Sí/No) al formulari de tests autoavaluatius de Clickedu i configura la ponderació sobre 10.
 // @match        https://*.clickedu.eu/assignatures/eines_educatives.php*
 // @updateURL    https://raw.githubusercontent.com/bernatcortina/importador-tests-csv-clickedu/main/importador-tests-csv-clickedu.user.js
@@ -18,6 +18,7 @@
   const FORM_SELECTOR = '#formlespreguntes';
   const WEIGHT_FORM_SELECTOR = '#form_preguntes';
   const PANEL_ID = 'ce-csv-importer-panel';
+  const STYLE_ID = 'ce-csv-importer-styles';
   const WEIGHT_STORAGE_PREFIX = 'ce_pending_weighting_';
 
   const SAMPLE_CSV = [
@@ -26,6 +27,35 @@
     '2;Quins dels següents són navegadors web?;Múltiple;Firefox;LibreOffice Writer;Chromium;GIMP;A,C;',
     '3;Segons la imatge, és clar el missatge?;Si/No;Sí;No;;;A;campusNadal.png'
   ].join('\n');
+
+  function injectDirtySaveStyles() {
+    if (document.getElementById(STYLE_ID)) return;
+    const style = document.createElement('style');
+    style.id = STYLE_ID;
+    style.textContent = `
+      @keyframes ce-save-pulse {
+        0%, 100% {
+          box-shadow: 0 0 0 0 rgba(255, 193, 7, 0.85), 0 3px 10px rgba(0, 0, 0, 0.25);
+          transform: scale(1);
+        }
+        50% {
+          box-shadow: 0 0 0 12px rgba(255, 193, 7, 0), 0 6px 16px rgba(230, 81, 0, 0.35);
+          transform: scale(1.12);
+        }
+      }
+      .ce-save-dirty {
+        background: #ffd600 !important;
+        background-image: linear-gradient(180deg, #ffea00 0%, #ffb300 100%) !important;
+        border: 2px solid #e65100 !important;
+        color: #1a1a1a !important;
+        text-shadow: none !important;
+        font-weight: 800 !important;
+        letter-spacing: 0.2px !important;
+        animation: ce-save-pulse 1.2s infinite ease-in-out !important;
+      }
+    `;
+    document.head.appendChild(style);
+  }
 
   /**
    * Llegeix un ArrayBuffer com a text UTF-8 i fa fallback a ISO-8859-15 si detecta caràcters corruptes.
@@ -814,6 +844,8 @@
     const $ = window.jQuery;
     if (!$ || typeof window.nova_resposta !== 'function') return;
 
+    injectDirtySaveStyles();
+
     const panel = document.createElement('div');
     panel.id = PANEL_ID;
     panel.style.cssText = [
@@ -846,72 +878,93 @@
             <div><strong>4. Ponderació i desament:</strong> Opcionalment defineix la puntuació sobre 10 (en negatiu si l'error resta, ex. <code>-0.25</code>). Prem <em>Importar al formulari</em> per omplir les preguntes i després <em>Guardar</em> per desar-ho tot.</div>
           </div>
         </div>
-
-        <div style="display:flex; flex-direction:column; gap:10px; margin-bottom:12px;">
-          <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap; background:#ffffff; padding:8px 10px; border:1px solid #dce6f0; border-radius:5px;">
-            <label for="ce-csv-file" style="font-weight:bold; color:#1f2d3d;">1. Fitxer CSV o ZIP:</label>
-            <input type="file" id="ce-csv-file" accept=".csv,.tsv,.zip,text/csv,application/zip" style="font-size:12px;" />
-            <button type="button" id="ce-csv-sample" style="margin-left:auto; padding:5px 10px; font-size:12px; cursor:pointer; background:#e9eff5; border:1px solid #b8c7d6; border-radius:4px; color:#22303c;">Descarregar plantilla CSV</button>
-          </div>
-
-          <div style="background:#ffffff; padding:8px 10px; border:1px solid #dce6f0; border-radius:5px;">
-            <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
-              <label for="ce-img-files" style="font-weight:bold; color:#1f2d3d;">2. Fitxers d'imatge (opcional):</label>
-              <input type="file" id="ce-img-files" accept="image/*,.pdf" multiple style="font-size:12px;" />
-              <button type="button" id="ce-clear-imgs" style="display:none; margin-left:auto; padding:3px 8px; font-size:11px; cursor:pointer; background:#fce8e6; border:1px solid #e6a8a1; border-radius:4px; color:#8a1f11;">Treure imatges</button>
-            </div>
-            <div id="ce-img-list" style="margin-top:6px; font-size:11.5px; color:#4a6075;">Cap imatge addicional seleccionada (pots afegir-ne més d'una vegada i s'aniran sumant).</div>
-          </div>
-
-          <div style="display:flex; align-items:center; gap:14px; flex-wrap:wrap; background:#ffffff; padding:8px 10px; border:1px solid #dce6f0; border-radius:5px; font-size:12.5px;">
-            <label style="display:inline-flex; align-items:center; gap:5px; cursor:pointer;">
-              <input type="checkbox" id="ce-opt-rand-q" />
-              <span>Preguntes aleatòries</span>
-            </label>
-            <label style="display:inline-flex; align-items:center; gap:5px; cursor:pointer;">
-              <input type="checkbox" id="ce-opt-rand-a" />
-              <span>Respostes aleatòries</span>
-            </label>
-            <label style="display:inline-flex; align-items:center; gap:6px; cursor:pointer;">
-              <input type="checkbox" id="ce-opt-limit-q" />
-              <span>Limitar preguntes a fer:</span>
-              <input type="number" id="ce-opt-limit-num" min="1" step="1" placeholder="Ex: 10" disabled style="width:62px; padding:2px 5px; font-size:12px; border:1px solid #b8c7d6; border-radius:3px; background:#f2f5f8;" />
+        <div style="display:flex; flex-direction:column; gap:8px; margin-bottom:8px; padding:8px 10px; background:#eef6ee; border:1px solid #c8e0c9; border-radius:4px;">
+          <div style="display:flex; gap:10px; align-items:center; flex-wrap:wrap;">
+            <label style="display:inline-flex; align-items:center; gap:6px;">
+              <strong>Fitxer CSV o ZIP:</strong>
+              <input type="file" id="ce-csv-file" accept=".csv,.tsv,.txt,.zip">
             </label>
           </div>
-
-          <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap; background:#ffffff; padding:8px 10px; border:1px solid #dce6f0; border-radius:5px; font-size:12.5px;">
-            <label style="display:inline-flex; align-items:center; gap:5px; cursor:pointer; font-weight:bold; color:#1f2d3d;">
-              <input type="checkbox" id="ce-opt-weight" />
-              <span>Ponderació sobre 10:</span>
-            </label>
-            <label style="display:inline-flex; align-items:center; gap:4px;">
-              <span style="color:#1b5e20; font-weight:bold;">Correcta:</span>
-              <input type="text" id="ce-weight-correct" value="1" disabled style="width:52px; padding:2px 5px; font-size:12px; border:1px solid #b8c7d6; border-radius:3px; background:#f2f5f8; text-align:right;" />
-            </label>
-            <label style="display:inline-flex; align-items:center; gap:4px;">
-              <span>En blanc:</span>
-              <input type="text" id="ce-weight-blank" value="0" disabled style="width:52px; padding:2px 5px; font-size:12px; border:1px solid #b8c7d6; border-radius:3px; background:#f2f5f8; text-align:right;" />
-            </label>
-            <label style="display:inline-flex; align-items:center; gap:4px;">
-              <span style="color:#b71c1c; font-weight:bold;">Error:</span>
-              <input type="text" id="ce-weight-wrong" value="0" disabled placeholder="-0.25" style="width:56px; padding:2px 5px; font-size:12px; border:1px solid #b8c7d6; border-radius:3px; background:#f2f5f8; text-align:right;" />
-            </label>
-            <span id="ce-weight-preview" style="font-size:11.5px; color:#52667a;"></span>
+          <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+            <strong style="cursor:pointer;" id="ce-images-label">Fitxers per les preguntes (si cal):</strong>
+            <button type="button" id="ce-images-btn" style="padding:2px 8px; cursor:pointer; font-size:12px;">Seleccionar fitxers…</button>
+            <input type="file" id="ce-images-input" accept="image/*,.pdf" multiple style="display:none;">
+            <span id="ce-images-status" style="color:#4a6075; font-size:12px;">Pots seleccionar-los de cop o anar-los pujant d'un en un (s'aniran sumant).</span>
+            <a href="#" id="ce-clear-images-link" style="display:none; font-size:12px; font-weight:bold; color:#b71c1c; text-decoration:underline;">(buidar fitxers)</a>
           </div>
         </div>
-
-        <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
-          <button type="button" id="ce-csv-run" style="padding:7px 14px; font-size:13px; font-weight:bold; cursor:pointer; background:#1d6fa5; color:#fff; border:1px solid #155682; border-radius:4px;">Importar al formulari</button>
-          <button type="button" id="ce-csv-export" style="padding:7px 12px; font-size:12.5px; font-weight:bold; cursor:pointer; background:#2e7d32; color:#fff; border:1px solid #1b5e20; border-radius:4px;">Exportar a CSV</button>
-          <button type="button" id="ce-csv-clear" style="padding:7px 12px; font-size:12.5px; cursor:pointer; background:#fff; color:#a61d24; border:1px solid #d9a7aa; border-radius:4px;">Esborrar totes les preguntes</button>
+        <div style="display:flex; flex-direction:column; gap:6px; margin-bottom:8px; padding:7px 10px; background:#ebf3fa; border:1px solid #d4e3f1; border-radius:4px;">
+          <div style="display:flex; gap:16px; align-items:center; flex-wrap:wrap;">
+            <strong>Opcions del test:</strong>
+            <label style="display:inline-flex; align-items:center; gap:5px; cursor:pointer;">
+              <input type="checkbox" id="ce-opt-rand-q">
+              Preguntes aleatòries
+            </label>
+            <label style="display:inline-flex; align-items:center; gap:5px; cursor:pointer;">
+              <input type="checkbox" id="ce-opt-rand-a">
+              Respostes aleatòries
+            </label>
+          </div>
+          <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+            <label style="display:inline-flex; align-items:center; gap:5px; cursor:pointer;">
+              <input type="checkbox" id="ce-opt-limit-enabled">
+              Mostrar només una part de les preguntes
+            </label>
+            <span id="ce-limit-wrapper" style="display:none; align-items:center; gap:4px;">
+              — Preguntes per alumne:
+              <input type="number" id="ce-opt-limit-q" min="1" max="999" value="20" style="width:56px; padding:2px 4px; font-weight:bold;">
+              <span id="ce-limit-pool-hint" style="color:#4a6075; font-size:12px;"></span>
+            </span>
+            <span id="ce-no-limit-hint" style="color:#1b5e20; font-size:12px;">— Sense límit (cada alumne les farà totes)</span>
+          </div>
         </div>
-
-        <div id="ce-csv-status" style="margin-top:9px; font-size:12.5px; line-height:1.45;"></div>
+        <div style="display:flex; flex-direction:column; gap:6px; margin-bottom:10px; padding:7px 10px; background:#ebf3fa; border:1px solid #d4e3f1; border-radius:4px;">
+          <div style="display:flex; gap:12px; align-items:center; flex-wrap:wrap;">
+            <label style="display:inline-flex; align-items:center; gap:5px; cursor:pointer;">
+              <input type="checkbox" id="ce-opt-weight-enabled">
+              <strong>Ponderació (sobre 10):</strong>
+            </label>
+            <label style="display:inline-flex; align-items:center; gap:4px; color:#1b5e20; font-weight:bold;">
+              Correcta:
+              <input type="text" id="ce-weight-correct" placeholder="ex: 1" style="width:58px; padding:2px 5px; color:#1b5e20; font-weight:bold; border:1px solid #66bb6a; border-radius:4px; background:#ffffff;">
+            </label>
+            <label style="display:inline-flex; align-items:center; gap:4px; color:#3c5266;">
+              En blanc:
+              <input type="text" id="ce-weight-blank" value="0" placeholder="0" style="width:50px; padding:2px 5px; color:#3c5266; border:1px solid #b0bec5; border-radius:4px; background:#ffffff;">
+            </label>
+            <label style="display:inline-flex; align-items:center; gap:4px; color:#b71c1c; font-weight:bold;">
+              Error:
+              <input type="text" id="ce-weight-wrong" placeholder="ex: -0.25" style="width:62px; padding:2px 5px; color:#b71c1c; font-weight:bold; border:1px solid #e57373; border-radius:4px; background:#ffffff;">
+              <span style="color:#6b4f00; font-size:11px; font-weight:bold;">(Important: si ha de restar, cal posar el valor en negatiu, ex. -0.25)</span>
+            </label>
+          </div>
+          <div id="ce-weight-preview" style="color:#2b4c6f; font-size:11px; display:none;"></div>
+          <div id="ce-weight-note" style="padding:6px 8px; background:#fff3cd; border:1px solid #ffe69c; border-radius:4px; color:#856404; font-size:12px; display:none;"></div>
+        </div>
+        <div style="display:flex; gap:10px; align-items:center; flex-wrap:wrap;">
+          <button type="button" id="ce-import-btn" class="botoU" disabled style="cursor:pointer; opacity:0.6;">
+            Importar al formulari
+          </button>
+          <button type="button" id="ce-clear-all-btn" class="boto_vermell_petit2 Petit" style="cursor:pointer;">
+            Esborrar totes les preguntes
+          </button>
+          <span id="ce-status-msg" style="color:#3c5266;">Selecciona un fitxer CSV o ZIP per previsualitzar les preguntes.</span>
+        </div>
+        <div id="ce-warnings-box" style="margin-top:8px; color:#8a4b00; font-size:12px; display:none;"></div>
       </div>
 
-      <div style="flex:0 0 210px; min-width:190px; display:flex; flex-direction:column; justify-content:center; align-items:center; gap:8px; padding:12px 14px; background:#ffffff; border:1.5px solid #c5d4e3; border-radius:6px; text-align:center;">
-        <button type="button" id="ce-panel-save-btn" style="width:100%; padding:13px 16px; font-size:16px; font-weight:bold; cursor:pointer; background:#2b7a0b; color:#ffffff; border:1px solid #1e5707; border-radius:6px; box-shadow:0 2px 5px rgba(0,0,0,0.12);">Guardar</button>
-        <div id="ce-panel-save-hint" style="font-size:11.5px; color:#52667a; line-height:1.35;">Desa els canvis del qüestionari i aplica la ponderació.</div>
+      <div style="display:flex; flex-direction:column; justify-content:space-between; align-items:stretch; gap:12px; min-width:190px;">
+        <div style="display:flex; flex-direction:column; gap:6px; align-items:stretch;">
+          <button type="button" id="ce-download-template" class="boto_vermell_petit2 Petit" style="cursor:pointer;">
+            Descarregar plantilla CSV
+          </button>
+          <button type="button" id="ce-export-csv-btn" class="boto_vermell_petit2 Petit" style="cursor:pointer;">
+            Descarregar test actual (CSV)
+          </button>
+        </div>
+        <button type="button" id="ce-top-save-btn" class="botoU" style="cursor:pointer; text-align:center;">
+          Guardar
+        </button>
       </div>
     `;
 
@@ -920,103 +973,68 @@
     const instructionsTrigger = panel.querySelector('#ce-instructions-trigger');
     const instructionsBox = panel.querySelector('#ce-instructions-box');
     const fileInput = panel.querySelector('#ce-csv-file');
-    const imgInput = panel.querySelector('#ce-img-files');
-    const clearImgsBtn = panel.querySelector('#ce-clear-imgs');
-    const imgListEl = panel.querySelector('#ce-img-list');
+    const imagesLabel = panel.querySelector('#ce-images-label');
+    const imagesBtn = panel.querySelector('#ce-images-btn');
+    const imagesInput = panel.querySelector('#ce-images-input');
+    const imagesStatus = panel.querySelector('#ce-images-status');
+    const clearImagesLink = panel.querySelector('#ce-clear-images-link');
+    const importBtn = panel.querySelector('#ce-import-btn');
+    const clearAllBtn = panel.querySelector('#ce-clear-all-btn');
+    const topSaveBtn = panel.querySelector('#ce-top-save-btn');
+    const statusMsg = panel.querySelector('#ce-status-msg');
+    const warningsBox = panel.querySelector('#ce-warnings-box');
     const randQCheckbox = panel.querySelector('#ce-opt-rand-q');
+    const limitEnabledCheckbox = panel.querySelector('#ce-opt-limit-enabled');
+    const limitWrapper = panel.querySelector('#ce-limit-wrapper');
+    const limitQInput = panel.querySelector('#ce-opt-limit-q');
+    const limitPoolHint = panel.querySelector('#ce-limit-pool-hint');
+    const noLimitHint = panel.querySelector('#ce-no-limit-hint');
     const randACheckbox = panel.querySelector('#ce-opt-rand-a');
-    const limitQCheckbox = panel.querySelector('#ce-opt-limit-q');
-    const limitNumInput = panel.querySelector('#ce-opt-limit-num');
-    const weightCheckbox = panel.querySelector('#ce-opt-weight');
+    const weightEnabledCheckbox = panel.querySelector('#ce-opt-weight-enabled');
     const weightCorrectInput = panel.querySelector('#ce-weight-correct');
     const weightBlankInput = panel.querySelector('#ce-weight-blank');
     const weightWrongInput = panel.querySelector('#ce-weight-wrong');
-    const weightPreviewEl = panel.querySelector('#ce-weight-preview');
-    const sampleBtn = panel.querySelector('#ce-csv-sample');
-    const runBtn = panel.querySelector('#ce-csv-run');
-    const exportBtn = panel.querySelector('#ce-csv-export');
-    const clearBtn = panel.querySelector('#ce-csv-clear');
-    const panelSaveBtn = panel.querySelector('#ce-panel-save-btn');
-    const panelSaveHint = panel.querySelector('#ce-panel-save-hint');
-    const statusEl = panel.querySelector('#ce-csv-status');
+    const weightPreview = panel.querySelector('#ce-weight-preview');
+    const weightNote = panel.querySelector('#ce-weight-note');
+    const idEinaPage = $('#id_eina_educativa').val();
+    const assigId = getAssigId(form);
 
-    // Mapa acumulatiu d'imatges seleccionades pel docent (clau en minúscules -> File)
-    const accumulatedImages = new Map();
     let hasUnsavedChanges = false;
-    let lastImportedQuestionCount = null;
-    let isSubmittingWithWeight = false;
-
-    const idEina = $('input[name="id_eina"]').val() || new URLSearchParams(window.location.search).get('id_eina') || '';
-    const assig = getAssigId(form);
-
-    function markDirty(dirty, customHint) {
+    function setUnsavedChanges(dirty) {
       hasUnsavedChanges = Boolean(dirty);
+      const nativeBtn = form.querySelector('input[type="submit"], button[type="submit"]');
       if (hasUnsavedChanges) {
-        panelSaveBtn.textContent = 'Guardar *';
-        panelSaveHint.textContent = customHint || 'Tens canvis pendents. Prem Guardar per aplicar-los a Clickedu.';
-        panelSaveHint.style.color = '#1f2d3d';
-        panelSaveHint.style.fontWeight = 'bold';
+        topSaveBtn.classList.add('ce-save-dirty');
+        topSaveBtn.textContent = 'Guardar * (canvis pendents)';
+        topSaveBtn.title = 'Hi ha canvis pendents de desar a Clickedu';
+        if (nativeBtn) {
+          nativeBtn.classList.add('ce-save-dirty');
+          if (!nativeBtn.dataset.ceOrigLabel) {
+            nativeBtn.dataset.ceOrigLabel = nativeBtn.tagName === 'INPUT' ? nativeBtn.value : nativeBtn.textContent;
+          }
+          if (nativeBtn.tagName === 'INPUT') {
+            nativeBtn.value = `${nativeBtn.dataset.ceOrigLabel} *`;
+          } else {
+            nativeBtn.textContent = `${nativeBtn.dataset.ceOrigLabel} *`;
+          }
+        }
       } else {
-        panelSaveBtn.textContent = 'Guardar';
-        panelSaveHint.textContent = customHint || 'Desa els canvis del qüestionari i aplica la ponderació.';
-        panelSaveHint.style.color = '#52667a';
-        panelSaveHint.style.fontWeight = 'normal';
+        topSaveBtn.classList.remove('ce-save-dirty');
+        topSaveBtn.textContent = 'Guardar';
+        topSaveBtn.title = '';
+        if (nativeBtn) {
+          nativeBtn.classList.remove('ce-save-dirty');
+          if (nativeBtn.dataset.ceOrigLabel) {
+            if (nativeBtn.tagName === 'INPUT') {
+              nativeBtn.value = nativeBtn.dataset.ceOrigLabel;
+            } else {
+              nativeBtn.textContent = nativeBtn.dataset.ceOrigLabel;
+            }
+          }
+        }
       }
     }
 
-    function getCurrentStudentQuestionCount() {
-      if (limitQCheckbox.checked) {
-        const limitVal = parseInt(limitNumInput.value, 10);
-        if (Number.isInteger(limitVal) && limitVal > 0) return limitVal;
-      }
-      if (lastImportedQuestionCount && lastImportedQuestionCount > 0) {
-        return lastImportedQuestionCount;
-      }
-      const domCount = parseInt($('#num_preguntes').val(), 10) || $('[id^="v_nom_pregunta_"]').length;
-      return domCount > 0 ? domCount : 1;
-    }
-
-    function updateWeightPreview() {
-      if (!weightCheckbox.checked) {
-        weightPreviewEl.textContent = '';
-        return;
-      }
-      try {
-        const n = getCurrentStudentQuestionCount();
-        const c10 = parseWeightNumber(weightCorrectInput.value, 'Correcta', 1);
-        const b10 = parseWeightNumber(weightBlankInput.value, 'En blanc', 0);
-        const w10 = parseWeightNumber(weightWrongInput.value, 'Error', 0);
-        const cReal = scaleBase10ToQuestionValue(c10, n);
-        const bReal = scaleBase10ToQuestionValue(b10, n);
-        const wReal = scaleBase10ToQuestionValue(w10, n);
-        weightPreviewEl.textContent = `→ Valor per pregunta (${n} preg.): `;
-        weightPreviewEl.appendChild(buildColoredWeightSummary(cReal, bReal, wReal));
-      } catch (_) {
-        weightPreviewEl.textContent = '';
-      }
-    }
-
-    // Si venim de desar una importació amb ponderació pendent, l'apliquem automàticament ara
-    const pendingWeight = readPendingWeighting(idEina);
-    if (pendingWeight) {
-      writePendingWeighting(idEina, null);
-      const totalDomQuestions = parseInt($('#num_preguntes').val(), 10) || $('[id^="v_nom_pregunta_"]').length || 1;
-      applyWeightingOnServer(assig, idEina, totalDomQuestions, pendingWeight)
-        .then(() => {
-          setStatus(
-            `Preguntes desades i ponderació aplicada automàticament (base 10 → ${pendingWeight.studentQuestions} preg.: encert ${pendingWeight.correct}, blanc ${pendingWeight.blank}, error ${pendingWeight.wrong}).`,
-            'ok'
-          );
-        })
-        .catch((err) => {
-          setStatus(
-            `Preguntes desades, però hi ha hagut un error aplicant la ponderació automàtica: ${err.message}`,
-            'err'
-          );
-        });
-    }
-
-    // Mostrem o amaguem les instruccions en passar el cursor o fer clic
     let instructionsPinned = false;
     instructionsTrigger.addEventListener('mouseenter', () => {
       instructionsBox.style.display = 'block';
@@ -1031,438 +1049,536 @@
       instructionsBox.style.display = instructionsPinned ? 'block' : 'none';
     });
 
-    function renderAccumulatedImages() {
-      const files = Array.from(accumulatedImages.values());
-      if (files.length === 0) {
-        imgListEl.textContent =
-          "Cap imatge addicional seleccionada (pots afegir-ne més d'una vegada i s'aniran sumant).";
-        clearImgsBtn.style.display = 'none';
-      } else {
-        const names = files.map((f) => f.name).join(', ');
-        imgListEl.textContent = `Imatges preparades (${files.length}): ${names}`;
-        clearImgsBtn.style.display = 'inline-block';
-      }
-    }
+    imagesBtn.addEventListener('click', () => imagesInput.click());
+    imagesLabel.addEventListener('click', () => imagesInput.click());
 
-    imgInput.addEventListener('change', () => {
-      const selected = Array.from(imgInput.files || []);
-      for (const f of selected) {
-        accumulatedImages.set(f.name.toLowerCase(), f);
-      }
-      imgInput.value = '';
-      renderAccumulatedImages();
-    });
+    let parsedData = null;
+    const zipImagesMap = new Map();
+    const manualImagesMap = new Map();
 
-    clearImgsBtn.addEventListener('click', () => {
-      accumulatedImages.clear();
-      imgInput.value = '';
-      renderAccumulatedImages();
-    });
-
-    // Sincronitzem l'estat inicial dels checkboxes amb els camps ocults/reals del formulari de Clickedu
+    // Inicialitzem les opcions del panell amb l'estat actual del formulari
     randQCheckbox.checked = $('#ind_aleatori').is(':checked');
+    const currentLimit = parseInt($('#num_preg_limit').val(), 10);
+    const initialTotal = parseInt($('#num_preguntes').val(), 10) || 0;
+    if (!Number.isNaN(currentLimit) && currentLimit > 0) {
+      limitQInput.value = String(currentLimit);
+      limitEnabledCheckbox.checked = initialTotal === 0 || currentLimit < initialTotal;
+    } else {
+      limitEnabledCheckbox.checked = false;
+    }
     randACheckbox.checked = $('#ind_aleatori_respostes').is(':checked');
-    const initialMaxQ = parseInt($('#num_max_preguntes').val(), 10);
-    if (Number.isInteger(initialMaxQ) && initialMaxQ > 0) {
-      limitQCheckbox.checked = true;
-      limitNumInput.disabled = false;
-      limitNumInput.style.background = '#ffffff';
-      limitNumInput.value = String(initialMaxQ);
-    }
 
-    randQCheckbox.addEventListener('change', () => {
-      setClickeduCheckbox($, '#ind_aleatori', randQCheckbox.checked);
-      markDirty(true);
-    });
-
-    randACheckbox.addEventListener('change', () => {
-      setClickeduCheckbox($, '#ind_aleatori_respostes', randACheckbox.checked);
-      markDirty(true);
-    });
-
-    limitQCheckbox.addEventListener('change', () => {
-      limitNumInput.disabled = !limitQCheckbox.checked;
-      limitNumInput.style.background = limitQCheckbox.checked ? '#ffffff' : '#f2f5f8';
-      if (!limitQCheckbox.checked) {
-        limitNumInput.value = '';
-        $('#num_max_preguntes').val('');
-      } else {
-        limitNumInput.focus();
+    function getCombinedImagesMap() {
+      const combined = new Map(zipImagesMap);
+      for (const [k, v] of manualImagesMap.entries()) {
+        combined.set(k, v);
       }
-      updateWeightPreview();
-      markDirty(true);
-    });
-
-    limitNumInput.addEventListener('input', () => {
-      if (limitQCheckbox.checked) {
-        $('#num_max_preguntes').val(limitNumInput.value.trim());
-      }
-      updateWeightPreview();
-      markDirty(true);
-    });
-
-    weightCheckbox.addEventListener('change', () => {
-      const enabled = weightCheckbox.checked;
-      [weightCorrectInput, weightBlankInput, weightWrongInput].forEach((inp) => {
-        inp.disabled = !enabled;
-        inp.style.background = enabled ? '#ffffff' : '#f2f5f8';
-      });
-      if (!enabled) {
-        writePendingWeighting(idEina, null);
-      }
-      updateWeightPreview();
-      markDirty(true);
-    });
-
-    [weightCorrectInput, weightBlankInput, weightWrongInput].forEach((inp) => {
-      inp.addEventListener('input', () => {
-        updateWeightPreview();
-        markDirty(true);
-      });
-    });
-
-    function buildWeightingPayload(studentQuestionCount) {
-      if (!weightCheckbox.checked) return null;
-      const c10 = parseWeightNumber(weightCorrectInput.value, 'Correcta', 1);
-      const b10 = parseWeightNumber(weightBlankInput.value, 'En blanc', 0);
-      const w10 = parseWeightNumber(weightWrongInput.value, 'Error', 0);
-      return {
-        correct: scaleBase10ToQuestionValue(c10, studentQuestionCount),
-        blank: scaleBase10ToQuestionValue(b10, studentQuestionCount),
-        wrong: scaleBase10ToQuestionValue(w10, studentQuestionCount),
-        studentQuestions: studentQuestionCount
-      };
+      return combined;
     }
 
-    function setStatus(message, type) {
-      const colors = {
-        info: '#1f4e78',
-        ok: '#1b5e20',
-        warn: '#8a5300',
-        err: '#a61d24'
-      };
-      statusEl.style.color = colors[type] || '#22303c';
-      statusEl.textContent = message;
-    }
+    function refreshImagesFeedback() {
+      const combinedMap = getCombinedImagesMap();
+      const selectedCount = combinedMap.size;
+      clearImagesLink.style.display = manualImagesMap.size > 0 ? 'inline' : 'none';
 
-    function setBusy(busy) {
-      runBtn.disabled = busy;
-      exportBtn.disabled = busy;
-      clearBtn.disabled = busy;
-      sampleBtn.disabled = busy;
-      panelSaveBtn.disabled = busy;
-      runBtn.style.opacity = busy ? '0.65' : '1';
-      exportBtn.style.opacity = busy ? '0.65' : '1';
-      clearBtn.style.opacity = busy ? '0.65' : '1';
-      panelSaveBtn.style.opacity = busy ? '0.65' : '1';
-    }
+      const namesList = Array.from(combinedMap.values()).map((f) => f.name);
+      const previewNames =
+        namesList.length <= 3
+          ? namesList.join(', ')
+          : `${namesList.slice(0, 3).join(', ')} +${namesList.length - 3} més`;
 
-    sampleBtn.addEventListener('click', downloadSampleCsv);
-
-    exportBtn.addEventListener('click', () => {
-      try {
-        const questions = collectQuestionsFromDom($);
-        if (questions.length === 0) {
-          setStatus('No hi ha cap pregunta omplerta al formulari per exportar.', 'warn');
-          return;
+      if (!parsedData) {
+        if (selectedCount > 0) {
+          imagesStatus.style.color = '#1b5e20';
+          imagesStatus.textContent = `${selectedCount} fitxer${selectedCount === 1 ? '' : 's'} acumulat${selectedCount === 1 ? '' : 's'} (${previewNames}). Pots seguir afegint-ne.`;
+        } else {
+          imagesStatus.style.color = '#4a6075';
+          imagesStatus.textContent =
+            "Pots seleccionar-los de cop o anar-los pujant d'un en un (s'aniran sumant).";
         }
-        const csvContent = serializeQuestionsToCsv(questions);
-        const rawTitle =
-          $('input[name="v_nom"], input[name="titol"], #v_nom').val() ||
-          $('.titol_pagina, h1, h2').first().text() ||
-          'test-clickedu';
-        const slug =
-          rawTitle
-            .trim()
-            .toLowerCase()
-            .normalize('NFD')
-            .replace(/[\u0300-\u036f]/g, '')
-            .replace(/[^a-z0-9]+/g, '-')
-            .replace(/^-+|-+$/g, '') || 'test-clickedu';
-
-        downloadCsvText(csvContent, `${slug}.csv`);
-        setStatus(`S'han exportat ${questions.length} preguntes a "${slug}.csv".`, 'ok');
-      } catch (err) {
-        setStatus(`Error en exportar: ${err.message}`, 'err');
+        return;
       }
+
+      const requiredImages = parsedData.questions.map((q) => q.imageName).filter(Boolean);
+      if (requiredImages.length === 0) {
+        imagesStatus.style.color = '#4a6075';
+        imagesStatus.textContent =
+          selectedCount > 0
+            ? `${selectedCount} fitxers acumulats (${previewNames}) — el CSV no indica cap imatge.`
+            : 'Aquest CSV no té cap imatge associada.';
+        return;
+      }
+
+      const foundCount = requiredImages.filter((name) => combinedMap.has(name.toLowerCase())).length;
+      const missingCount = requiredImages.length - foundCount;
+      const sourceNote = zipImagesMap.size > 0 ? ' (ZIP + afegits)' : '';
+      if (missingCount === 0) {
+        imagesStatus.style.color = '#1b5e20';
+        imagesStatus.textContent = `Tots els fitxers del CSV llestos (${foundCount}/${requiredImages.length})${sourceNote}.`;
+      } else {
+        imagesStatus.style.color = '#8a4b00';
+        imagesStatus.textContent = `Fitxers vinculats: ${foundCount}/${requiredImages.length}${sourceNote} (en falten ${missingCount} — pots afegir-ne més).`;
+      }
+    }
+
+    imagesInput.addEventListener('change', () => {
+      const files = imagesInput.files ? Array.from(imagesInput.files) : [];
+      for (const f of files) {
+        manualImagesMap.set(f.name.toLowerCase(), f);
+      }
+      imagesInput.value = '';
+      refreshImagesFeedback();
     });
 
-    clearBtn.addEventListener('click', async () => {
-      if (!window.confirm('Vols buidar totes les preguntes del formulari? (No es desarà fins que premis Guardar)')) {
+    clearImagesLink.addEventListener('click', (e) => {
+      e.preventDefault();
+      manualImagesMap.clear();
+      imagesInput.value = '';
+      refreshImagesFeedback();
+    });
+
+    // Si s'acaba de prémer "Guardar" després d'importar, apliquem ara la ponderació pendent
+    const pendingWeight = readPendingWeighting(idEinaPage);
+    if (pendingWeight && pendingWeight.armedOnSave) {
+      writePendingWeighting(idEinaPage, null);
+      weightEnabledCheckbox.checked = true;
+      weightCorrectInput.value = pendingWeight.base10Correct ?? pendingWeight.correct;
+      weightBlankInput.value = pendingWeight.base10Blank ?? pendingWeight.blank;
+      weightWrongInput.value = pendingWeight.base10Wrong ?? pendingWeight.wrong;
+      statusMsg.style.color = '#3c5266';
+      statusMsg.textContent = 'Test desat. Aplicant ponderació personalitzada…';
+      applyWeightingOnServer(assigId, idEinaPage, $('#num_preguntes').val(), pendingWeight)
+        .then(() => {
+          $('input[name="ponderacio"]').val('personalitzada');
+          setUnsavedChanges(false);
+          statusMsg.style.color = '#1b5e20';
+          statusMsg.replaceChildren(
+            document.createTextNode(
+              `Test desat i ponderació aplicada (${pendingWeight.studentQuestions} preguntes/alumne → `
+            ),
+            buildColoredWeightSummary(pendingWeight.correct, pendingWeight.blank, pendingWeight.wrong),
+            document.createTextNode(').')
+          );
+        })
+        .catch((err) => {
+          statusMsg.style.color = '#b71c1c';
+          statusMsg.textContent = `Test desat, però no s'ha pogut aplicar la ponderació automàticament: ${err.message}`;
+        });
+    } else if (pendingWeight) {
+      weightEnabledCheckbox.checked = true;
+      weightCorrectInput.value = pendingWeight.base10Correct ?? pendingWeight.correct;
+      weightBlankInput.value = pendingWeight.base10Blank ?? pendingWeight.blank;
+      weightWrongInput.value = pendingWeight.base10Wrong ?? pendingWeight.wrong;
+      setUnsavedChanges(true);
+    }
+
+    function getActiveFormQuestionCount() {
+      const total = parseInt($('#num_preguntes').val(), 10) || 0;
+      let active = 0;
+      for (let i = 0; i < total; i++) {
+        if ($(`input[name="ind_borrar_${i}"]`).val() !== '1') {
+          active++;
+        }
+      }
+      return active > 0 ? active : total;
+    }
+
+    function refreshLimitOptionsUi() {
+      const pool = parsedData ? parsedData.questions.length : getActiveFormQuestionCount();
+      if (limitEnabledCheckbox.checked) {
+        limitWrapper.style.display = 'inline-flex';
+        noLimitHint.style.display = 'none';
+        if (pool > 0) {
+          limitQInput.max = String(pool);
+          const cur = parseInt(limitQInput.value, 10);
+          if (!Number.isNaN(cur) && cur > pool) {
+            limitQInput.value = String(pool);
+          }
+          limitPoolHint.textContent = `(de ${pool} disponibles)`;
+        } else {
+          limitQInput.max = '999';
+          limitPoolHint.textContent = '';
+        }
+      } else {
+        limitWrapper.style.display = 'none';
+        noLimitHint.style.display = 'inline';
+        noLimitHint.textContent =
+          pool > 0
+            ? `— Sense límit (cada alumne farà les ${pool} preguntes)`
+            : '— Sense límit (cada alumne les farà totes)';
+      }
+    }
+
+    /**
+     * Determina quantes preguntes respondrà realment cada alumne.
+     */
+    function resolveStudentQuestionCount(totalPoolCount) {
+      const pool = totalPoolCount > 0 ? totalPoolCount : getActiveFormQuestionCount();
+      if (limitEnabledCheckbox.checked) {
+        const limitVal = Math.max(1, parseInt(limitQInput.value, 10) || 1);
+        return pool > 0 ? Math.min(pool, limitVal) : limitVal;
+      }
+      return pool;
+    }
+
+    function readValidatedWeightConfig(totalPoolCount) {
+      if (!weightEnabledCheckbox.checked) return null;
+      const base10Correct = parseWeightNumber(weightCorrectInput.value, 'Correcta');
+      const base10Blank = parseWeightNumber(weightBlankInput.value, 'En blanc', 0);
+      const base10Wrong = parseWeightNumber(weightWrongInput.value, 'Error', 0);
+      const studentQuestions = resolveStudentQuestionCount(totalPoolCount);
+
+      return {
+        base10Correct: String(base10Correct),
+        base10Blank: String(base10Blank),
+        base10Wrong: String(base10Wrong),
+        studentQuestions,
+        correct: scaleBase10ToQuestionValue(base10Correct, studentQuestions),
+        blank: scaleBase10ToQuestionValue(base10Blank, studentQuestions),
+        wrong: scaleBase10ToQuestionValue(base10Wrong, studentQuestions)
+      };
+    }
+
+    function refreshWeightFeedback() {
+      refreshLimitOptionsUi();
+      const rawWrong = weightWrongInput.value.trim().replace(',', '.').replace(/^\+/, '');
+      const numWrong = Number(rawWrong);
+      if (rawWrong !== '' && Number.isFinite(numWrong) && numWrong > 0) {
+        weightNote.style.display = 'block';
+        weightNote.textContent = `Atenció: has posat "${rawWrong}" (en positiu) al camp Error. A Clickedu aquest valor se suma; si vols que resti punts, posa-ho en negatiu (ex: -${rawWrong}).`;
+      } else {
+        weightNote.style.display = 'none';
+        weightNote.textContent = '';
+      }
+
+      if (!weightEnabledCheckbox.checked) {
+        weightPreview.style.display = 'none';
+        weightPreview.textContent = '';
         return;
       }
 
-      if (!idEina) {
-        setStatus("No s'ha pogut detectar l'identificador de l'eina (id_eina).", 'err');
+      const poolCount = parsedData ? parsedData.questions.length : getActiveFormQuestionCount();
+      const studentCount = resolveStudentQuestionCount(poolCount);
+      if (!studentCount || studentCount <= 0) {
+        weightPreview.style.display = 'block';
+        weightPreview.textContent = 'Càlcul per pregunta: pendent de definir el nombre de preguntes.';
         return;
       }
-
-      setBusy(true);
-      setStatus('Buidant totes les preguntes del formulari...', 'info');
 
       try {
-        await clearAllQuestions($, idEina);
-        lastImportedQuestionCount = 0;
-        writePendingWeighting(idEina, null);
-        updateWeightPreview();
-        markDirty(true, 'Preguntes buidades. Prem Guardar per confirmar l’esborrat a Clickedu.');
-        setStatus(
-          "Formulari buidat (1 bloc buit marcat per esborrar). Prem 'Guardar' quan vulguis confirmar els canvis.",
-          'ok'
+        const c = scaleBase10ToQuestionValue(parseWeightNumber(weightCorrectInput.value, 'Correcta'), studentCount);
+        const b = scaleBase10ToQuestionValue(parseWeightNumber(weightBlankInput.value, 'En blanc', 0), studentCount);
+        const w = scaleBase10ToQuestionValue(parseWeightNumber(weightWrongInput.value, 'Error', 0), studentCount);
+        weightPreview.style.display = 'block';
+        weightPreview.replaceChildren(
+          document.createTextNode(
+            `Valor real per pregunta a Clickedu (sobre ${studentCount} preguntes per alumne): `
+          ),
+          buildColoredWeightSummary(c, b, w),
+          document.createTextNode('.')
         );
-      } catch (err) {
-        setStatus(`Error en esborrar les preguntes: ${err.message}`, 'err');
-      } finally {
-        setBusy(false);
+      } catch (_) {
+        weightPreview.style.display = 'block';
+        weightPreview.textContent = `Es calcularà sobre ${studentCount} preguntes per alumne (fórmula: valor × 10 / ${studentCount}).`;
+      }
+    }
+
+    [weightCorrectInput, weightBlankInput, weightWrongInput].forEach((input) => {
+      input.addEventListener('input', () => {
+        if (input !== weightBlankInput && input.value.trim() !== '') {
+          weightEnabledCheckbox.checked = true;
+        }
+        setUnsavedChanges(true);
+        refreshWeightFeedback();
+      });
+    });
+    [weightEnabledCheckbox, randQCheckbox, randACheckbox, limitEnabledCheckbox, limitQInput].forEach((el) => {
+      el.addEventListener('change', () => {
+        setUnsavedChanges(true);
+        refreshWeightFeedback();
+      });
+      el.addEventListener('input', () => {
+        setUnsavedChanges(true);
+        refreshWeightFeedback();
+      });
+    });
+    refreshWeightFeedback();
+
+    // Detectem també qualsevol edició manual al formulari natiu de Clickedu
+    form.addEventListener('input', () => setUnsavedChanges(true));
+    form.addEventListener('change', () => setUnsavedChanges(true));
+    form.addEventListener('click', (e) => {
+      if (e.target && e.target.closest && e.target.closest('.clickedu_checkbox_img, .clickedu_radio_img, img[onclick]')) {
+        setUnsavedChanges(true);
       }
     });
 
-    runBtn.addEventListener('click', async () => {
+    form.addEventListener('submit', () => {
+      try {
+        const cfg = readValidatedWeightConfig(getActiveFormQuestionCount());
+        if (cfg) {
+          writePendingWeighting(idEinaPage, { ...cfg, armedOnSave: true });
+        } else {
+          writePendingWeighting(idEinaPage, null);
+        }
+      } catch (_) {
+        // Si els camps són incomplets en desar manualment, no bloquegem el desament de Clickedu
+      }
+    });
+
+    topSaveBtn.addEventListener('click', () => {
+      triggerFormSave(form);
+    });
+
+    panel.querySelector('#ce-download-template').addEventListener('click', downloadSampleCsv);
+
+    panel.querySelector('#ce-export-csv-btn').addEventListener('click', () => {
+      const questions = collectQuestionsFromDom($);
+      if (questions.length === 0) {
+        statusMsg.style.color = '#8a4b00';
+        statusMsg.textContent = 'No hi ha cap pregunta omplerta al formulari per exportar.';
+        return;
+      }
+      const csvText = serializeQuestionsToCsv(questions);
+      const filename = `clickedu-test-${idEinaPage || 'export'}.csv`;
+      downloadCsvText(csvText, filename);
+      statusMsg.style.color = '#1b5e20';
+      statusMsg.textContent = `Exportades ${questions.length} preguntes a "${filename}".`;
+    });
+
+    clearAllBtn.addEventListener('click', async () => {
+      const proceed = window.confirm(
+        'Vols esborrar totes les preguntes del formulari actual?\n\nAixò deixarà el formulari buit (caldrà prémer "Guardar" si vols desar-lo així, o bé importar un CSV nou).'
+      );
+      if (!proceed) return;
+
+      const idEina = $('#id_eina_educativa').val();
+      clearAllBtn.disabled = true;
+      importBtn.disabled = true;
+      warningsBox.style.display = 'none';
+      warningsBox.replaceChildren();
+
+      try {
+        statusMsg.style.color = '#3c5266';
+        statusMsg.textContent = 'Esborrant totes les preguntes del formulari…';
+        await clearAllQuestions($, idEina);
+        setUnsavedChanges(true);
+        refreshWeightFeedback();
+        statusMsg.style.color = '#1b5e20';
+        statusMsg.textContent = 'Formulari buidat. Pots importar un CSV/ZIP nou o prémer "Guardar" per confirmar.';
+      } catch (err) {
+        statusMsg.style.color = '#b71c1c';
+        statusMsg.textContent = `Error en esborrar les preguntes: ${err.message}`;
+      } finally {
+        clearAllBtn.disabled = false;
+        if (parsedData) {
+          importBtn.disabled = false;
+          importBtn.style.opacity = '1';
+        }
+      }
+    });
+
+    fileInput.addEventListener('change', async () => {
+      warningsBox.style.display = 'none';
+      warningsBox.replaceChildren();
+      parsedData = null;
+      zipImagesMap.clear();
+      importBtn.disabled = true;
+      importBtn.style.opacity = '0.6';
+
       const file = fileInput.files && fileInput.files[0];
       if (!file) {
-        setStatus('Selecciona primer un fitxer .csv o .zip.', 'warn');
+        statusMsg.textContent = 'Selecciona un fitxer CSV o ZIP per previsualitzar les preguntes.';
+        refreshWeightFeedback();
+        refreshImagesFeedback();
         return;
       }
-
-      if (!idEina) {
-        setStatus("No s'ha pogut detectar l'identificador de l'eina (id_eina).", 'err');
-        return;
-      }
-
-      if (limitQCheckbox.checked) {
-        const limitVal = parseInt(limitNumInput.value, 10);
-        if (!Number.isInteger(limitVal) || limitVal < 1) {
-          setStatus('Indica un nombre enter vàlid (>= 1) a "Limitar preguntes a fer".', 'warn');
-          limitNumInput.focus();
-          return;
-        }
-      }
-
-      setBusy(true);
-      setStatus('Processant fitxer...', 'info');
 
       try {
-        let csvText = '';
-        const imageLookup = new Map(accumulatedImages);
+        let text = '';
+        let zipBadge = '';
 
         if (/\.zip$/i.test(file.name)) {
+          statusMsg.style.color = '#3c5266';
+          statusMsg.textContent = 'Descomprimint el paquet ZIP…';
           const extracted = await extractZipPackage(file);
-          csvText = extracted.csvText;
+          text = extracted.csvText;
           for (const imgFile of extracted.imageFiles) {
-            if (!imageLookup.has(imgFile.name.toLowerCase())) {
-              imageLookup.set(imgFile.name.toLowerCase(), imgFile);
-            }
+            zipImagesMap.set(imgFile.name.toLowerCase(), imgFile);
           }
+          zipBadge = ` [ZIP: ${extracted.csvName} + ${extracted.imageFiles.length} img]`;
         } else {
-          csvText = await readCsvFileText(file);
+          text = await readCsvFileText(file);
         }
 
-        const { questions, warnings } = buildQuestionsFromCsv(csvText);
+        parsedData = buildQuestionsFromCsv(text);
 
-        let studentQuestionCount = questions.length;
-        if (limitQCheckbox.checked) {
-          const limitVal = parseInt(limitNumInput.value, 10);
-          if (limitVal > questions.length) {
-            throw new Error(
-              `El límit de preguntes a fer (${limitVal}) no pot superar el total de preguntes importades (${questions.length}).`
-            );
-          }
-          studentQuestionCount = limitVal;
-        }
+        const simpleCount = parsedData.questions.filter((q) => q.type === 1).length;
+        const multiCount = parsedData.questions.filter((q) => q.type === 2).length;
+        const yesNoCount = parsedData.questions.filter((q) => q.type === 3).length;
+        const delimLabel = parsedData.delimiter === '\t' ? 'TAB' : `"${parsedData.delimiter}"`;
 
-        const weightingPayload = buildWeightingPayload(studentQuestionCount);
+        const breakdown = [`${simpleCount} simples`, `${multiCount} múltiples`];
+        if (yesNoCount > 0) breakdown.push(`${yesNoCount} Sí/No`);
 
-        setStatus(`Generant estructura per a ${questions.length} preguntes...`, 'info');
-        await ajaxSetQuestionCount($, idEina, questions.length);
+        statusMsg.style.color = '#1b5e20';
+        statusMsg.textContent = `Llest: ${parsedData.questions.length} preguntes (${breakdown.join(', ')}) — delimitador ${delimLabel}${zipBadge}.`;
 
-        let attachedImages = 0;
-        const missingImages = [];
-
-        for (let i = 0; i < questions.length; i++) {
-          setStatus(`Omplint pregunta ${i + 1} de ${questions.length}...`, 'info');
-          const imgStatus = await populateQuestion($, idEina, i, questions[i], imageLookup);
-          if (imgStatus === 'attached') {
-            attachedImages++;
-          } else if (imgStatus === 'missing') {
-            missingImages.push(`P${i + 1} (${questions[i].imageName})`);
+        if (parsedData.warnings.length > 0) {
+          warningsBox.style.display = 'block';
+          warningsBox.replaceChildren();
+          parsedData.warnings.slice(0, 8).forEach((w) => {
+            const line = document.createElement('div');
+            line.textContent = `• ${w}`;
+            warningsBox.appendChild(line);
+          });
+          if (parsedData.warnings.length > 8) {
+            const more = document.createElement('div');
+            more.textContent = `… i ${parsedData.warnings.length - 8} avisos més.`;
+            warningsBox.appendChild(more);
           }
         }
 
-        // Apliquem les opcions de configuració del test
+        importBtn.disabled = false;
+        importBtn.style.opacity = '1';
+        refreshWeightFeedback();
+        refreshImagesFeedback();
+      } catch (err) {
+        statusMsg.style.color = '#b71c1c';
+        statusMsg.textContent = `Error llegint el fitxer: ${err.message}`;
+        refreshWeightFeedback();
+        refreshImagesFeedback();
+      }
+    });
+
+    importBtn.addEventListener('click', async () => {
+      if (!parsedData) return;
+      const total = parsedData.questions.length;
+      let weightConfig = null;
+      try {
+        weightConfig = readValidatedWeightConfig(total);
+      } catch (err) {
+        statusMsg.style.color = '#b71c1c';
+        statusMsg.textContent = err.message;
+        return;
+      }
+
+      const idEina = $('#id_eina_educativa').val();
+      const currentTotal = parseInt($('#num_preguntes').val(), 10) || 0;
+
+      if (currentTotal > 0) {
+        const proceed = window.confirm(
+          `Aquesta acció regenerarà el formulari a ${total} preguntes i substituirà les preguntes actuals no desades.\n\nVols continuar?`
+        );
+        if (!proceed) return;
+      }
+
+      importBtn.disabled = true;
+      importBtn.style.opacity = '0.6';
+
+      try {
+        statusMsg.style.color = '#3c5266';
+        statusMsg.textContent = `Generant ${total} blocs de pregunta a Clickedu…`;
+
+        await ajaxSetQuestionCount($, idEina, total);
+
         setClickeduCheckbox($, '#ind_aleatori', randQCheckbox.checked);
-        setClickeduCheckbox($, '#ind_aleatori_respostes', randACheckbox.checked);
-        if (limitQCheckbox.checked) {
-          $('#num_max_preguntes').val(String(parseInt(limitNumInput.value, 10)));
+        if (limitEnabledCheckbox.checked) {
+          const limitVal = Math.min(total, Math.max(1, parseInt(limitQInput.value, 10) || total));
+          $('#num_preg_limit').val(String(limitVal));
         } else {
-          $('#num_max_preguntes').val('');
+          $('#num_preg_limit').val('');
+        }
+        setClickeduCheckbox($, '#ind_aleatori_respostes', randACheckbox.checked);
+
+        const combinedImagesMap = getCombinedImagesMap();
+        let attachedImagesCount = 0;
+        const missingImagesList = [];
+
+        for (let i = 0; i < total; i++) {
+          statusMsg.textContent = `Important pregunta ${i + 1} de ${total}…`;
+          const imgRes = await populateQuestion($, idEina, i, parsedData.questions[i], combinedImagesMap);
+          if (imgRes === 'attached') {
+            attachedImagesCount++;
+          } else if (imgRes === 'missing') {
+            missingImagesList.push(`Pregunta ${i + 1}: falta adjuntar "${parsedData.questions[i].imageName}"`);
+          }
         }
 
-        lastImportedQuestionCount = questions.length;
-        updateWeightPreview();
-
-        // Guardem la ponderació pendent per aplicar-la just després que l'usuari premi Guardar
-        writePendingWeighting(idEina, weightingPayload);
-
-        const summaryParts = [`S'han carregat ${questions.length} preguntes al formulari.`];
-        if (attachedImages > 0) {
-          summaryParts.push(`Imatges adjuntades: ${attachedImages}.`);
+        if (missingImagesList.length > 0) {
+          warningsBox.style.display = 'block';
+          warningsBox.replaceChildren();
+          missingImagesList.slice(0, 8).forEach((msg) => {
+            const line = document.createElement('div');
+            line.textContent = `• ${msg}`;
+            warningsBox.appendChild(line);
+          });
+          if (missingImagesList.length > 8) {
+            const more = document.createElement('div');
+            more.textContent = `… i ${missingImagesList.length - 8} imatges pendents més.`;
+            warningsBox.appendChild(more);
+          }
+        } else {
+          warningsBox.style.display = 'none';
+          warningsBox.replaceChildren();
         }
-        if (weightingPayload) {
-          summaryParts.push(
-            `Ponderació preparada (base 10 → ${studentQuestionCount} preg.: encert ${weightingPayload.correct}, blanc ${weightingPayload.blank}, error ${weightingPayload.wrong}).`
+
+        const imgSummary =
+          attachedImagesCount > 0
+            ? ` (${attachedImagesCount} imatge${attachedImagesCount === 1 ? '' : 's'} adjuntada${attachedImagesCount === 1 ? '' : 'es'})`
+            : '';
+
+        setUnsavedChanges(true);
+
+        if (weightConfig) {
+          writePendingWeighting(idEina, { ...weightConfig, armedOnSave: false });
+          statusMsg.style.color = '#1b5e20';
+          statusMsg.replaceChildren(
+            document.createTextNode(
+              `Fet! S'han importat ${total} preguntes${imgSummary}. Prem "Guardar" per desar i aplicar la ponderació (${weightConfig.studentQuestions} preg./alumne → `
+            ),
+            buildColoredWeightSummary(weightConfig.correct, weightConfig.blank, weightConfig.wrong),
+            document.createTextNode(').')
           );
+        } else {
+          writePendingWeighting(idEina, null);
+          statusMsg.style.color = '#1b5e20';
+          statusMsg.textContent = `Fet! S'han importat ${total} preguntes${imgSummary}. Revisa-les i prem "Guardar" quan vulguis.`;
         }
-        if (missingImages.length > 0) {
-          summaryParts.push(`Imatges no trobades: ${missingImages.join(', ')}.`);
-        }
-        if (warnings.length > 0) {
-          summaryParts.push(`Avisos: ${warnings.join(' | ')}`);
-        }
-        summaryParts.push("Revisa el resultat i prem 'Guardar' quan estigui llest.");
-
-        const hasIssues = missingImages.length > 0 || warnings.length > 0;
-        markDirty(true);
-        setStatus(summaryParts.join(' '), hasIssues ? 'warn' : 'ok');
       } catch (err) {
-        setStatus(`Error: ${err.message}`, 'err');
+        statusMsg.style.color = '#b71c1c';
+        statusMsg.textContent = `Error durant la importació: ${err.message}`;
       } finally {
-        setBusy(false);
-      }
-    });
-
-    // Sincronitzem la ponderació abans d'enviar el formulari (tant si es prem el botó del panell com el de baix)
-    form.addEventListener('submit', (e) => {
-      if (isSubmittingWithWeight) return;
-      try {
-        const studentCount = getCurrentStudentQuestionCount();
-        const payload = buildWeightingPayload(studentCount);
-        writePendingWeighting(idEina, payload);
-      } catch (err) {
-        e.preventDefault();
-        setStatus(`Error a la ponderació: ${err.message}`, 'err');
-      }
-    });
-
-    panelSaveBtn.addEventListener('click', () => {
-      try {
-        const studentCount = getCurrentStudentQuestionCount();
-        const payload = buildWeightingPayload(studentCount);
-        writePendingWeighting(idEina, payload);
-        isSubmittingWithWeight = true;
-        triggerFormSave(form);
-      } catch (err) {
-        setStatus(`Error a la ponderació: ${err.message}`, 'err');
+        importBtn.disabled = false;
+        importBtn.style.opacity = '1';
       }
     });
   }
 
-  /**
-   * Afegeix una calculadora ràpida "Nota sobre 10" a la pestanya oficial de Ponderar preguntes (#form_preguntes).
-   */
-  function mountWeightingTabHelper() {
+  function mountPonderacioHelper() {
     const weightForm = document.querySelector(WEIGHT_FORM_SELECTOR);
-    if (!weightForm || document.getElementById('ce-weight-tab-helper')) return;
-
+    if (!weightForm) return;
     const $ = window.jQuery;
     if (!$) return;
 
-    const correctInput = weightForm.querySelector('#valor_encertada, input[name="valor_encertada"]');
-    const wrongInput = weightForm.querySelector('#valor_fallida, input[name="valor_fallida"]');
-    const blankInput = weightForm.querySelector('#valor_blanc, input[name="valor_blanc"]');
-    if (!correctInput || !wrongInput || !blankInput) return;
+    const idEina = new URLSearchParams(window.location.search).get('id_eina');
+    const pending = readPendingWeighting(idEina);
+    if (!pending) return;
 
-    const totalInput = weightForm.querySelector('#total_preguntes, input[name="total_preguntes"]');
-    const detectedQuestions = totalInput ? (parseInt(totalInput.value, 10) || 0) + 1 : 10;
+    const $radio = $('input[name="tipusPonderacio"][value="personalitzada"]');
+    const $radioImg = $radio.siblings('.clickedu_radio_img');
+    if ($radioImg.length && !$radio.is(':checked')) {
+      $radioImg.trigger('click');
+    } else if ($radio.length) {
+      $radio.prop('checked', true).trigger('change');
+    }
 
-    const box = document.createElement('div');
-    box.id = 'ce-weight-tab-helper';
-    box.style.cssText = [
-      'margin: 10px 0 14px 0',
-      'padding: 10px 14px',
-      'border: 1px solid #c5d4e3',
-      'border-radius: 6px',
-      'background: #f5f9fc',
-      'font-family: Arial, Helvetica, sans-serif',
-      'font-size: 13px',
-      'color: #22303c',
-      'display: flex',
-      'align-items: center',
-      'gap: 10px',
-      'flex-wrap: wrap'
-    ].join(';');
-
-    box.innerHTML = `
-      <strong style="color:#152536;">Calculadora ràpida sobre 10:</strong>
-      <label style="display:inline-flex; align-items:center; gap:4px;">
-        <span>Preguntes alumne:</span>
-        <input type="number" id="ce-wt-count" min="1" step="1" value="${detectedQuestions}" style="width:56px; padding:2px 5px; font-size:12px; border:1px solid #b8c7d6; border-radius:3px;" />
-      </label>
-      <label style="display:inline-flex; align-items:center; gap:4px;">
-        <span style="color:#1b5e20; font-weight:bold;">Encert (base 10):</span>
-        <input type="text" id="ce-wt-c10" value="1" style="width:50px; padding:2px 5px; font-size:12px; border:1px solid #b8c7d6; border-radius:3px; text-align:right;" />
-      </label>
-      <label style="display:inline-flex; align-items:center; gap:4px;">
-        <span>Blanc:</span>
-        <input type="text" id="ce-wt-b10" value="0" style="width:50px; padding:2px 5px; font-size:12px; border:1px solid #b8c7d6; border-radius:3px; text-align:right;" />
-      </label>
-      <label style="display:inline-flex; align-items:center; gap:4px;">
-        <span style="color:#b71c1c; font-weight:bold;">Error:</span>
-        <input type="text" id="ce-wt-w10" value="0" placeholder="-0.25" style="width:54px; padding:2px 5px; font-size:12px; border:1px solid #b8c7d6; border-radius:3px; text-align:right;" />
-      </label>
-      <button type="button" id="ce-wt-apply" style="padding:5px 10px; font-size:12px; font-weight:bold; cursor:pointer; background:#1d6fa5; color:#fff; border:1px solid #155682; border-radius:4px;">Omplir caselles</button>
-      <span id="ce-wt-msg" style="font-size:12px;"></span>
-    `;
-
-    weightForm.insertBefore(box, weightForm.firstChild);
-
-    const countEl = box.querySelector('#ce-wt-count');
-    const c10El = box.querySelector('#ce-wt-c10');
-    const b10El = box.querySelector('#ce-wt-b10');
-    const w10El = box.querySelector('#ce-wt-w10');
-    const applyBtn = box.querySelector('#ce-wt-apply');
-    const msgEl = box.querySelector('#ce-wt-msg');
-
-    applyBtn.addEventListener('click', () => {
-      try {
-        const n = parseInt(countEl.value, 10);
-        if (!Number.isInteger(n) || n < 1) {
-          throw new Error('El nombre de preguntes ha de ser >= 1.');
-        }
-        const cReal = scaleBase10ToQuestionValue(parseWeightNumber(c10El.value, 'Encert', 1), n);
-        const bReal = scaleBase10ToQuestionValue(parseWeightNumber(b10El.value, 'Blanc', 0), n);
-        const wReal = scaleBase10ToQuestionValue(parseWeightNumber(w10El.value, 'Error', 0), n);
-
-        const customRadio = weightForm.querySelector('#personalitzada, input[name="tipusPonderacio"][value="personalitzada"]');
-        if (customRadio && !customRadio.checked) {
-          customRadio.click();
-        }
-
-        correctInput.value = cReal;
-        blankInput.value = bReal;
-        wrongInput.value = wReal;
-        [correctInput, blankInput, wrongInput].forEach((el) => {
-          el.dispatchEvent(new Event('change', { bubbles: true }));
-        });
-
-        msgEl.style.color = '#1b5e20';
-        msgEl.textContent = 'Caselles omplertes (';
-        msgEl.appendChild(buildColoredWeightSummary(cReal, bReal, wReal));
-        msgEl.appendChild(document.createTextNode('). Prem Guardar a baix.'));
-      } catch (err) {
-        msgEl.style.color = '#a61d24';
-        msgEl.textContent = err.message;
-      }
-    });
+    $('#valor_encertada').val(pending.correct);
+    $('#valor_blanc').val(pending.blank);
+    $('#valor_fallida').val(pending.wrong);
+    writePendingWeighting(idEina, null);
   }
 
-  function init() {
-    mountImporterPanel();
-    mountWeightingTabHelper();
-  }
-
-  if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', init);
-  } else {
-    init();
-  }
+  mountImporterPanel();
+  mountPonderacioHelper();
 })();
