@@ -1,18 +1,22 @@
 # Importador de tests CSV i ZIP a Clickedu
 
+**Autor:** Bernat Cortina Simon  
+**Llicència Cafè-ware:** d'ús lliure; però si t'estalvia feina s'ha de donar les gràcies i convidar l'autor a un cafè ☕.
+
 Userscript per a **Violentmonkey** que afegeix un panell d'importació i exportació massiva de preguntes (des de fitxers **CSV/TSV** o paquets **ZIP** amb imatges), opcions d'aleatorietat i càlcul automàtic de ponderació sobre 10 directament al formulari de **Tests autoavaluatius** de Clickedu.
 
 ## Instal·lació ràpida (en 3 passos)
 
 ### Pas 1: Instal·la i activa l'extensió Violentmonkey
 
-Obre el navegador que utilitzes habitualment per entrar a Clickedu i instal·la l'extensió gratuïta **Violentmonkey**:
+Obre el navegador **amb el perfil de treball o del centre que utilitzes habitualment per entrar a Clickedu** (en Chrome, Edge o Brave, les extensions i els scripts queden vinculats únicament al perfil on s'instal·len) i instal·la l'extensió gratuïta **Violentmonkey**:
 
 * **Google Chrome, Brave o Chromium:** [Violentmonkey a Chrome Web Store](https://chromewebstore.google.com/detail/violentmonkey/jinjaccalgkegednnccohejagnlnfdag) → **Afegeix a Chrome**
 * **Mozilla Firefox:** [Violentmonkey a Firefox Add-ons](https://addons.mozilla.org/ca/firefox/addon/violentmonkey/) → **Afegeix al Firefox**
 * **Microsoft Edge:** [Violentmonkey a Microsoft Edge Add-ons](https://microsoftedge.microsoft.com/addons/detail/violentmonkey/eeagobfjdenkkddmbclomhiblgggliao) → **Obtén**
 
 > **Important en Chrome i Edge (permís d'execució):**
+>
 > 1. Fes clic a la icona de la **peça de trencaclosques** (a dalt a la dreta del navegador) i prem la **xinxeta** al costat de Violentmonkey perquè la icona del mico quedi sempre visible.
 > 2. Fes clic dret sobre la icona del mico → **Gestiona l'extensió** (o ves a `chrome://extensions` / `edge://extensions`) i activa l'interruptor **Permet els scripts d'usuari** (*Allow User Scripts*) o el **Mode de desenvolupador** a dalt a la dreta.
 
@@ -32,8 +36,6 @@ Amb Violentmonkey instal·lat, fes clic al següent enllaç directe:
 1. Entra a **Clickedu**, ves a qualsevol assignatura → **Eines educatives** → edita les preguntes d'un **Test autoavaluatiu**.
 2. Just a sobre del formulari de preguntes hi apareixerà el requadre **Importador de preguntes des de CSV o ZIP** (si ja tenies la pestanya oberta, recarrega la pàgina amb `F5`).
 
----
-
 ## Funcionalitats principals
 
 * **Importació massiva des de CSV, TSV o ZIP:**
@@ -49,13 +51,11 @@ Amb Violentmonkey instal·lat, fes clic al següent enllaç directe:
 * **Avís visual de canvis pendents:**
   * El botó **Guardar** es ressalta en groc amb animació quan hi ha canvis sense desar.
 
----
-
 ## Format del fitxer CSV
 
 Pots descarregar la plantilla directament des del botó **Descarregar plantilla CSV** del panell dins Clickedu. L'estructura de columnes és:
 
-```csv
+```
 ID;Enunciat;Tipus;Opció A;Opció B;Opció C;Opció D;Correctes;Imatge
 1;Què significa CCO en un correu electrònic?;Simple;Còpia oculta;Còpia ordinària;Correu oficial;Cap de les anteriors;A;
 2;Quins dels següents són navegadors web?;Múltiple;Firefox;LibreOffice Writer;Chromium;GIMP;A,C;
@@ -67,16 +67,7 @@ ID;Enunciat;Tipus;Opció A;Opció B;Opció C;Opció D;Correctes;Imatge
 * **`Correctes`:** Lletra o lletres separades per comes (`A` o `A,C`). En preguntes `Si/No` accepta `A`/`B` o `Sí`/`No`.
 * **`Imatge`:** Opcional. Nom exacte del fitxer d'imatge o PDF (ex. `campusNadal.png`) inclòs dins del `.zip` o adjuntat al selector de fitxers.
 
----
-
 ## Resolució de problemes freqüents
 
-* **Surt codi escrit en lloc de la pantalla d'instal·lació:** Assegura't que tens **Violentmonkey** instal·lat i que has activat **Permet els scripts d'usuari** (*Pas 1*), i recarrega la pestanya (`F5`). També pots obrir [`importador-tests-csv-clickedu.user.js`](https://github.com/bernatcortina/importador-tests-csv-clickedu/blob/main/importador-tests-csv-clickedu.user.js) aquí a GitHub i prémer el botó **Raw** (a dalt a la dreta).
+* **Surt codi escrit o no apareix a Clickedu:** Assegura't que has instal·lat **Violentmonkey** al **mateix perfil del navegador** on obres Clickedu (*Pas 1*), que tens activat **Permet els scripts d'usuari**, i recarrega la pestanya (`F5`). També pots obrir [`importador-tests-csv-clickedu.user.js`](https://github.com/bernatcortina/importador-tests-csv-clickedu/blob/main/importador-tests-csv-clickedu.user.js) aquí a GitHub i prémer el botó **Raw** (a dalt a la dreta).
 * **Instal·lació manual alternativa:** Prem la icona del mico → **`+`** (Nou script), esborra el text per defecte, enganxa-hi el codi de [`importador-tests-csv-clickedu.user.js`](https://github.com/bernatcortina/importador-tests-csv-clickedu/blob/main/importador-tests-csv-clickedu.user.js) i prem **Desa** (`Ctrl + S`).
-
----
-
-## Autor i llicència
-
-* **Autor:** Bernat Cortina Simon
-* **Llicència:** *Llicència Cafè-ware* — d'ús lliure; si t'estalvia feina, s'ha de donar les gràcies i convidar l'autor a un cafè ☕.
