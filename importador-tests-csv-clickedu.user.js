@@ -3,7 +3,7 @@
 // @author       Bernat Cortina Simon
 // @license      Llicència Cafè-ware: d'ús lliure, però si t'estalvia feina s'ha de donar les gràcies i convidar l'autor a un cafè ☕
 // @namespace    https://github.com/bernatcortina/importador-tests-csv-clickedu
-// @version      0.9.9.2
+// @version      0.9.9.3
 // @description  Importa i exporta massivament preguntes (des de CSV o paquet ZIP amb CSV + imatges, incloent Sí/No) al formulari de tests autoavaluatius de Clickedu i configura la ponderació sobre 10.
 // @match        https://*.clickedu.eu/assignatures/eines_educatives.php*
 // @updateURL    https://raw.githubusercontent.com/bernatcortina/importador-tests-csv-clickedu/main/importador-tests-csv-clickedu.user.js
@@ -841,9 +841,9 @@
           </div>
           <div id="ce-instructions-box" style="display:none; margin-top:6px; padding:8px 10px; background:#ffffff; border:1px solid #b8cfe5; border-radius:5px; font-size:12px; line-height:1.45; color:#22303c; box-shadow:0 2px 6px rgba(0,0,0,0.06);">
             <div><strong>1. Fitxer CSV:</strong> Prepara les preguntes seguint la plantilla (tipus <code>Simple</code>, <code>Múltiple</code> o <code>Si/No</code>, i columna <code>Imatge</code> opcional amb el nom exacte del fitxer, ex. <code>foto1.png</code>).</div>
-            <div><strong>2. Imatges (2 opcions):</strong> Pots pujar un únic <strong>.zip</strong> (amb el CSV i les imatges junts) o bé seleccionar un <strong>.csv</strong> i anar afegint els fitxers a sota (de cop o d'un en un: s'aniran sumant).</div>
+            <div><strong>2. Imatges (2 opcions):</strong> Pots pujar un únic <strong>.zip</strong> (amb el CSV i les imatges junts) o bé anar afegint els fitxers a sota (de cop o bé d'un en un: s'aniran sumant).</div>
             <div><strong>3. Opcions del test:</strong> Pots barrejar preguntes i/o respostes i, si vols, limitar quantes preguntes respon cada alumne.</div>
-            <div><strong>4. Ponderació i desament:</strong> Opcionalment defineix la puntuació sobre 10 (en negatiu si l'error resta, ex. <code>-0.25</code>). Prem <em>Importar al formulari</em> per omplir les preguntes i després <em>Guardar</em> per desar-ho tot.</div>
+            <div><strong>4. Ponderació i guardar:</strong> Opcionalment defineix la puntuació sobre 10 (en negatiu si l'error resta, ex. <code>-0.25</code>). Prem <em>Importar al formulari</em> per omplir les preguntes i després <em>Guardar</em> per desar-ho tot.</div>
           </div>
         </div>
         <div style="display:flex; flex-direction:column; gap:8px; margin-bottom:8px; padding:8px 10px; background:#eef6ee; border:1px solid #c8e0c9; border-radius:4px;">
