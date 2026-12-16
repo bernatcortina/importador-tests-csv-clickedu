@@ -3,7 +3,7 @@
 **Autor:** Bernat Cortina Simon  
 **Llicència Cafè-ware:** d'ús lliure; però si t'estalvia feina s'ha de donar les gràcies i convidar l'autor a un cafè ☕.
 
-Userscript per a **Violentmonkey** que afegeix un panell d'importació i exportació massiva de preguntes (des de fitxers **CSV/TSV** o paquets **ZIP** amb imatges), opcions d'aleatorietat i càlcul automàtic de ponderació sobre 10 directament al formulari de **Tests autoavaluatius** de Clickedu.
+**Descripció:** Userscript per a **Violentmonkey** que afegeix un panell d'importació i exportació massiva de preguntes (des de fitxers **CSV/TSV** o paquets **ZIP** amb imatges), opcions d'aleatorietat i càlcul automàtic de ponderació sobre 10 directament al formulari de **Tests autoavaluatius** de Clickedu.
 
 ---
 
