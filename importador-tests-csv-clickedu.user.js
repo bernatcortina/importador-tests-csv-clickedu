@@ -2,10 +2,12 @@
 // @name         Importador de tests CSV a Clickedu
 // @author       Bernat Cortina Simon
 // @license      Llicència Cafè-ware: d'ús lliure, però si t'estalvia feina s'ha de donar les gràcies i convidar l'autor a un cafè ☕
-// @namespace    https://clickedu.eu/
+// @namespace    https://github.com/bernatcortina/importador-tests-csv-clickedu
 // @version      0.9.8
 // @description  Importa i exporta massivament preguntes (des de CSV o paquet ZIP amb CSV + imatges, incloent Sí/No) al formulari de tests autoavaluatius de Clickedu i configura la ponderació sobre 10.
 // @match        https://*.clickedu.eu/assignatures/eines_educatives.php*
+// @updateURL    https://raw.githubusercontent.com/bernatcortina/importador-tests-csv-clickedu/main/importador-tests-csv-clickedu.user.js
+// @downloadURL  https://raw.githubusercontent.com/bernatcortina/importador-tests-csv-clickedu/main/importador-tests-csv-clickedu.user.js
 // @grant        none
 // @run-at       document-end
 // ==/UserScript==
